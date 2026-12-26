@@ -84,6 +84,12 @@ Register `module.keycloak_oidc_broker.keycloak_broker_redirect_uri` (`https://<y
 - [`examples/keycloak-sso-only`](examples/keycloak-sso-only) — Enterprise Dashboard SSO (OIDC or SAML 2.0) + 9 RBAC groups
 - [`examples/keycloak-oidc-broker-only`](examples/keycloak-oidc-broker-only) — Upstream 23Pass OIDC Identity Provider broker + assurance claim mappers
 
+## Testing & CI Security
+
+- **Unit & contract tests (`tests/*.tftest.hcl`)**: Run `terraform test` or `tofu test` locally with zero credentials using inline `mock_provider "keycloak" {}` blocks covering disabled defaults, OIDC SSO (`CONFIDENTIAL`, PKCE `S256`, `groups` mapper, 9 RBAC groups), SAML 2.0 SSO (`RSA_SHA256`, signed documents/assertions), and the upstream 23Pass OIDC broker (4 assurance claim mappers).
+- **Live Keycloak 26 Docker E2E (`tests/e2e-keycloak/`)**: Runs automatically on every PR and `main` push in `.github/workflows/ci.yml` (`e2e-keycloak-docker`) against an ephemeral `quay.io/keycloak/keycloak:26.0` container — applying the root module, verifying all 9 RBAC groups, OIDC/SAML clients, and OIDC broker mappers over the live Keycloak Admin REST API, checking zero drift (`terraform plan -detailed-exitcode`), and destroying cleanly.
+- **Fork-safe & SHA-pinned CI**: `.github/workflows/ci.yml` uses zero secrets, never uses `pull_request_target`, restricts `permissions: { contents: read }` with `persist-credentials: false`, and pins every GitHub Action to an immutable commit SHA.
+
 ## Companion 23Step Terraform Modules
 
 | Repository | Registry Source | Site Guard (Route Guard) | 3FA Login & Enterprise SSO |

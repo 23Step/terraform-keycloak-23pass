@@ -155,8 +155,12 @@ resource "keycloak_saml_user_property_protocol_mapper" "saml_email" {
 resource "keycloak_group" "rbac" {
   for_each = var.create_rbac_groups ? local.rbac_groups : {}
 
-  realm_id    = var.realm_id
-  name        = each.value.name
-  description = each.value.description
-  parent_id   = var.rbac_group_parent_id
+  realm_id  = var.realm_id
+  name      = each.value.name
+  parent_id = var.rbac_group_parent_id
+
+  # Store description as a group attribute for zero-drift compatibility across all Keycloak 24-26+ releases.
+  attributes = {
+    description = each.value.description
+  }
 }

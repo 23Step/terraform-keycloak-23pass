@@ -16,3 +16,8 @@ Please include reproduction steps, affected module path/version, and potential i
 - **Cryptographic JWKS verification on upstream brokering**: `modules/keycloak-oidc-broker` pins `validate_signature = true`, `jwks_url = "https://auth.23pass.com/.well-known/oidc-jwks.json"`, PKCE `S256`, and `store_token = false` by default so upstream 23Pass tokens are never unnecessarily persisted in Keycloak.
 - **Sensitive secret handling**: OIDC client secrets are marked `sensitive = true` across variables and outputs; store Terraform state in an encrypted backend and rotate secrets regularly.
 - **Least-privilege RBAC groups**: Creates all 9 standard 23Pass, 23Verify, and 23Vault RBAC groups with `full_path = false` so role assignments remain scoped and auditable.
+
+## Testing & CI Security
+
+- **Fork-safe zero-secret CI (`.github/workflows/ci.yml`)**: Runs exclusively on `push` (`main` and `v*` tags) and `pull_request` (never `pull_request_target`) with `permissions: { contents: read }`, `persist-credentials: false`, and zero cloud credentials or secrets. Executes `terraform fmt`, `terraform validate`, `tflint`, `terraform test`, `tofu test`, and a live ephemeral **Keycloak 26** Docker container E2E test (`e2e-keycloak-docker`) that applies, verifies all resources via the Keycloak Admin REST API, checks zero drift, and tears down cleanly.
+- **Supply-chain hardening**: Every GitHub Action in `.github/workflows/` is pinned to an immutable full-length commit SHA rather than floating version tags, and every job enforces explicit `timeout-minutes` and `concurrency` limits.

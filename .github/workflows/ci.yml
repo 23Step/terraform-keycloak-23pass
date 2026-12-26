@@ -1,4 +1,4 @@
-name: Validate Terraform & OpenTofu Modules
+name: CI — Validate, Test & Live Keycloak E2E
 
 on:
   push:
@@ -10,16 +10,23 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   terraform:
-    name: Terraform fmt & validate
+    name: Terraform fmt, validate & test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_version: "1.10.5"
           terraform_wrapper: false
@@ -27,7 +34,7 @@ jobs:
       - name: Check formatting
         run: terraform fmt -check -recursive -diff
 
-      - name: Validate root, submodules, and examples
+      - name: Validate root, submodules, examples & E2E harness
         run: |
           set -euo pipefail
           for dir in \
@@ -36,20 +43,27 @@ jobs:
             modules/keycloak-oidc-broker \
             examples/complete \
             examples/keycloak-sso-only \
-            examples/keycloak-oidc-broker-only; do
+            examples/keycloak-oidc-broker-only \
+            tests/e2e-keycloak; do
             echo "=== Validating ${dir} ==="
             (cd "${dir}" && terraform init -backend=false -input=false && terraform validate)
           done
 
+      - name: Run Terraform tests (mock_provider)
+        run: terraform test -verbose
+
   tflint:
     name: TFLint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v4
+        uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4
         with:
           tflint_version: latest
 
@@ -60,19 +74,22 @@ jobs:
         run: tflint --recursive --config "$(pwd)/.tflint.hcl"
 
   opentofu:
-    name: OpenTofu validate
+    name: OpenTofu validate & test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup OpenTofu
-        uses: opentofu/setup-opentofu@v1
+        uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
         with:
           tofu_version: "1.9.0"
           tofu_wrapper: false
 
-      - name: Validate with OpenTofu
+      - name: Validate root, submodules, examples & E2E harness with OpenTofu
         run: |
           set -euo pipefail
           for dir in \
@@ -81,7 +98,107 @@ jobs:
             modules/keycloak-oidc-broker \
             examples/complete \
             examples/keycloak-sso-only \
-            examples/keycloak-oidc-broker-only; do
+            examples/keycloak-oidc-broker-only \
+            tests/e2e-keycloak; do
             echo "=== OpenTofu validating ${dir} ==="
             (cd "${dir}" && tofu init -backend=false -input=false && tofu validate)
           done
+
+      - name: Run OpenTofu tests (mock_provider)
+        run: tofu test -verbose
+
+  e2e-keycloak-docker:
+    name: E2E — Live Keycloak 26 Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KEYCLOAK_URL: http://127.0.0.1:8080
+      KEYCLOAK_ADMIN_USERNAME: admin
+      KEYCLOAK_ADMIN_PASSWORD: ephemeral-ci-pass
+      TEST_REALM_NAME: pass23-e2e
+      OIDC_ORG_SLUG: e2e-oidc
+      SAML_ORG_SLUG: e2e-saml
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Start ephemeral Keycloak 26.0 container
+        run: |
+          set -euo pipefail
+          docker run -d --name keycloak-e2e \
+            -p 127.0.0.1:8080:8080 \
+            -e "KC_BOOTSTRAP_ADMIN_USERNAME=${KEYCLOAK_ADMIN_USERNAME}" \
+            -e "KC_BOOTSTRAP_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD}" \
+            quay.io/keycloak/keycloak:26.0 start-dev
+
+          for i in $(seq 1 60); do
+            if curl -fsS "${KEYCLOAK_URL}/realms/master/.well-known/openid-configuration" >/dev/null 2>&1; then
+              echo "Keycloak 26.0 ready after attempt ${i}"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Keycloak failed to become ready in time" >&2
+          docker logs keycloak-e2e | tail -50
+          exit 1
+
+      - name: Apply E2E Terraform harness against live Keycloak 26
+        working-directory: tests/e2e-keycloak
+        env:
+          TF_VAR_keycloak_url: http://127.0.0.1:8080
+          TF_VAR_keycloak_admin_username: admin
+          TF_VAR_keycloak_admin_password: ephemeral-ci-pass
+          TF_VAR_test_realm_name: pass23-e2e
+          TF_VAR_oidc_org_slug: e2e-oidc
+          TF_VAR_saml_org_slug: e2e-saml
+          TF_VAR_pass23_broker_client_secret: ephemeral-broker-test-secret
+        run: |
+          set -euo pipefail
+          terraform init -input=false
+          terraform apply -auto-approve -input=false
+
+      - name: Verify provisioned resources via live Keycloak Admin REST API
+        run: node tests/e2e-keycloak/verify-keycloak.mjs
+
+      - name: Verify zero drift (terraform plan -detailed-exitcode)
+        working-directory: tests/e2e-keycloak
+        env:
+          TF_VAR_keycloak_url: http://127.0.0.1:8080
+          TF_VAR_keycloak_admin_username: admin
+          TF_VAR_keycloak_admin_password: ephemeral-ci-pass
+          TF_VAR_test_realm_name: pass23-e2e
+          TF_VAR_oidc_org_slug: e2e-oidc
+          TF_VAR_saml_org_slug: e2e-saml
+          TF_VAR_pass23_broker_client_secret: ephemeral-broker-test-secret
+        run: terraform plan -detailed-exitcode -input=false
+
+      - name: Teardown Terraform state & ephemeral Keycloak container
+        if: always()
+        working-directory: tests/e2e-keycloak
+        env:
+          TF_VAR_keycloak_url: http://127.0.0.1:8080
+          TF_VAR_keycloak_admin_username: admin
+          TF_VAR_keycloak_admin_password: ephemeral-ci-pass
+          TF_VAR_test_realm_name: pass23-e2e
+          TF_VAR_oidc_org_slug: e2e-oidc
+          TF_VAR_saml_org_slug: e2e-saml
+          TF_VAR_pass23_broker_client_secret: ephemeral-broker-test-secret
+        run: |
+          if [ -f terraform.tfstate ]; then
+            terraform destroy -auto-approve -input=false
+          fi
+          docker rm -f keycloak-e2e >/dev/null 2>&1 || true
