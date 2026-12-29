@@ -7,19 +7,19 @@ Official **Terraform** and **OpenTofu** module for integrating **Keycloak** with
 
 > **Official `keycloak/keycloak` v5 Provider:** This module targets the official **`keycloak/keycloak`** provider (`>= 5.0.0, < 6.0.0`) — **not** the archived `mrparkers/keycloak` provider.
 >
-> **Scope — Enterprise Dashboard SSO & Upstream 3FA Brokering:** Supports both signing your workforce **into** 23Pass / 23Verify / 23Vault via Keycloak (OIDC or SAML 2.0 + 9 RBAC groups) and brokering **23Pass** as an upstream verified Australian 3FA OIDC Identity Provider inside your Keycloak realm. For Route Guard / edge protection modules, see the [Companion 23Step Terraform Modules](#companion-23step-terraform-modules) table below.
+> **Scope — Enterprise Dashboard SSO & Upstream 3FA Brokering:** Supports both signing your workforce **into** 23Pass / 23Verify / 23Vault via Keycloak (OIDC or SAML 2.0 + 15 RBAC groups) and brokering **23Pass** as an upstream verified Australian 3FA OIDC Identity Provider inside your Keycloak realm. For Route Guard / edge protection modules, see the [Companion 23Step Terraform Modules](#companion-23step-terraform-modules) table below.
 
 ## Submodules
 
 | Module | Registry Source | What It Provisions |
 | --- | --- | --- |
 | **Root (all-in-one)** | `23Step/23pass/keycloak` | Composes `keycloak-sso` and `keycloak-oidc-broker` behind `enable_keycloak_sso` and `enable_keycloak_oidc_broker` toggles |
-| **Keycloak Dashboard SSO** | `23Step/23pass/keycloak//modules/keycloak-sso` | Confidential OIDC client (PKCE `S256` + `groups` mapper) **or** signed SAML 2.0 client (`RSA_SHA256` + group & email mappers) for 23Pass, 23Verify & 23Vault, plus optional creation of all **9 standard RBAC Keycloak groups** |
+| **Keycloak Dashboard SSO** | `23Step/23pass/keycloak//modules/keycloak-sso` | Confidential OIDC client (PKCE `S256` + `groups` mapper) **or** signed SAML 2.0 client (`RSA_SHA256` + group & email mappers) for 23Pass, 23Verify & 23Vault, plus optional creation of all **15 canonical RBAC Keycloak groups** |
 | **Keycloak OIDC 3FA Broker** | `23Step/23pass/keycloak//modules/keycloak-oidc-broker` | Upstream `keycloak_oidc_identity_provider` pointing to `https://auth.23pass.com` with JWKS validation, PKCE `S256`, `sync_mode = "FORCE"`, and `keycloak_attribute_importer_identity_provider_mapper` resources for `kyc_strength`, `kyc_lane`, `country`, and `hardware_key_verified` |
 
 ## Quick Start
 
-### 1. Enterprise Dashboard SSO (OIDC or SAML 2.0) + 9 RBAC Groups
+### 1. Enterprise Dashboard SSO (OIDC or SAML 2.0) + 15 RBAC Groups
 
 ```hcl
 module "keycloak_sso" {
@@ -80,30 +80,30 @@ Register `module.keycloak_oidc_broker.keycloak_broker_redirect_uri` (`https://<y
 
 ## Examples
 
-- [`examples/complete`](examples/complete) — Complete Keycloak realm setup (Enterprise Dashboard SSO + 9 RBAC groups + Upstream 23Pass OIDC 3FA Broker)
-- [`examples/keycloak-sso-only`](examples/keycloak-sso-only) — Enterprise Dashboard SSO (OIDC or SAML 2.0) + 9 RBAC groups
+- [`examples/complete`](examples/complete) — Complete Keycloak realm setup (Enterprise Dashboard SSO + 15 RBAC groups + Upstream 23Pass OIDC 3FA Broker)
+- [`examples/keycloak-sso-only`](examples/keycloak-sso-only) — Enterprise Dashboard SSO (OIDC or SAML 2.0) + 15 RBAC groups
 - [`examples/keycloak-oidc-broker-only`](examples/keycloak-oidc-broker-only) — Upstream 23Pass OIDC Identity Provider broker + assurance claim mappers
 
 ## Testing & CI Security
 
-- **Unit & contract tests (`tests/*.tftest.hcl`)**: Run `terraform test` or `tofu test` locally with zero credentials using inline `mock_provider "keycloak" {}` blocks covering disabled defaults, OIDC SSO (`CONFIDENTIAL`, PKCE `S256`, `groups` mapper, 9 RBAC groups), SAML 2.0 SSO (`RSA_SHA256`, signed documents/assertions), and the upstream 23Pass OIDC broker (4 assurance claim mappers).
-- **Live Keycloak 26 Docker E2E (`tests/e2e-keycloak/`)**: Runs automatically on every PR and `main` push in `.github/workflows/ci.yml` (`e2e-keycloak-docker`) against an ephemeral `quay.io/keycloak/keycloak:26.0` container — applying the root module, verifying all 9 RBAC groups, OIDC/SAML clients, and OIDC broker mappers over the live Keycloak Admin REST API, checking zero drift (`terraform plan -detailed-exitcode`), and destroying cleanly.
+- **Unit & contract tests (`tests/*.tftest.hcl`)**: Run `terraform test` or `tofu test` locally with zero credentials using inline `mock_provider "keycloak" {}` blocks covering disabled defaults, OIDC SSO (`CONFIDENTIAL`, PKCE `S256`, `groups` mapper, 15 RBAC groups), SAML 2.0 SSO (`RSA_SHA256`, signed documents/assertions), and the upstream 23Pass OIDC broker (4 assurance claim mappers).
+- **Live Keycloak 26 Docker E2E (`tests/e2e-keycloak/`)**: Runs automatically on every PR and `main` push in `.github/workflows/ci.yml` (`e2e-keycloak-docker`) against an ephemeral `quay.io/keycloak/keycloak:26.0` container — applying the root module, verifying all 15 RBAC groups, OIDC/SAML clients, and OIDC broker mappers over the live Keycloak Admin REST API, checking zero drift (`terraform plan -detailed-exitcode`), and destroying cleanly.
 - **Fork-safe & SHA-pinned CI**: `.github/workflows/ci.yml` uses zero secrets, never uses `pull_request_target`, restricts `permissions: { contents: read }` with `persist-credentials: false`, and pins every GitHub Action to an immutable commit SHA.
 
 ## Companion 23Step Terraform Modules
 
 | Repository | Registry Source | Site Guard (Route Guard) | 3FA Login & Enterprise SSO |
 | --- | --- | --- | --- |
-| [`23Step/terraform-azuread-23pass`](https://github.com/23Step/terraform-azuread-23pass) | `23Step/23pass/azuread` | — *(see `azurerm`)* | Entra ID EAM 3FA/4FA, secretless WIF/SAML SSO, 9 App Roles, My Apps tiles, Conditional Access |
+| [`23Step/terraform-azuread-23pass`](https://github.com/23Step/terraform-azuread-23pass) | `23Step/23pass/azuread` | — *(see `azurerm`)* | Entra ID EAM 3FA/4FA, secretless WIF/SAML SSO, 15 App Roles, My Apps tiles, Conditional Access |
 | [`23Step/terraform-cloudflare-23pass`](https://github.com/23Step/terraform-cloudflare-23pass) | `23Step/23pass/cloudflare` | Customer-owned Edge Worker (`@23pass/node`) + custom domains / routes | Cloudflare Zero Trust Access OIDC IdP (`pkce_enabled = true`) + policies & apps |
 | [`23Step/terraform-aws-23pass`](https://github.com/23Step/terraform-aws-23pass) | `23Step/23pass/aws` | ECS Fargate `23pass-authd` proxy sidecar + Secrets Manager | AWS Cognito User Pool OIDC IdP + app client |
 | [`23Step/terraform-google-23pass`](https://github.com/23Step/terraform-google-23pass) | `23Step/23pass/google` | Sydney Cloud Run v2 `23pass-authd` sidecar/service + Secret Manager | GCP Identity Platform / Firebase Auth OIDC IdP |
 | [`23Step/terraform-azurerm-23pass`](https://github.com/23Step/terraform-azurerm-23pass) | `23Step/23pass/azurerm` | Azure Container Apps `23pass-authd` sidecar + Key Vault | — *(see `azuread`)* |
 | [`23Step/terraform-kubernetes-23pass`](https://github.com/23Step/terraform-kubernetes-23pass) | `23Step/23pass/kubernetes` | Hardened `23pass-authd` Deployment, Service, PDB, NetworkPolicy + NGINX/Traefik/Envoy-Istio wiring | — |
-| [`23Step/terraform-okta-23pass`](https://github.com/23Step/terraform-okta-23pass) | `23Step/23pass/okta` | — | Okta OIDC/SAML Dashboard SSO, 9 RBAC groups, bookmark tiles + upstream OIDC 3FA IdP & discovery routing |
+| [`23Step/terraform-okta-23pass`](https://github.com/23Step/terraform-okta-23pass) | `23Step/23pass/okta` | — | Okta OIDC/SAML Dashboard SSO, 15 RBAC groups, bookmark tiles + upstream OIDC 3FA IdP & discovery routing |
 | [`23Step/terraform-auth0-23pass`](https://github.com/23Step/terraform-auth0-23pass) | `23Step/23pass/auth0` | — | Auth0 Enterprise OIDC connection + Node 22 Post-Login Action enforcing `kyc_strength`, country & FIDO2 hardware keys |
-| [`23Step/terraform-keycloak-23pass`](https://github.com/23Step/terraform-keycloak-23pass) | `23Step/23pass/keycloak` | — | Keycloak (`keycloak/keycloak`) OIDC/SAML Dashboard SSO, 9 RBAC groups + upstream OIDC broker with claim mappers |
-| [`23Step/terraform-pingone-23pass`](https://github.com/23Step/terraform-pingone-23pass) | `23Step/23pass/pingone` | — | PingOne OIDC/SAML Dashboard SSO, 9 RBAC groups + upstream external OIDC 3FA IdP |
+| [`23Step/terraform-keycloak-23pass`](https://github.com/23Step/terraform-keycloak-23pass) | `23Step/23pass/keycloak` | — | Keycloak (`keycloak/keycloak`) OIDC/SAML Dashboard SSO, 15 RBAC groups + upstream OIDC broker with claim mappers |
+| [`23Step/terraform-pingone-23pass`](https://github.com/23Step/terraform-pingone-23pass) | `23Step/23pass/pingone` | — | PingOne OIDC/SAML Dashboard SSO, 15 RBAC groups + upstream external OIDC 3FA IdP |
 
 ## Security & License
 

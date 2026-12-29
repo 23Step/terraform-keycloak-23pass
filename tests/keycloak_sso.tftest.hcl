@@ -60,23 +60,29 @@ run "keycloak_sso_oidc_mode" {
   }
 
   assert {
-    condition     = length(keycloak_group.rbac) == 9
-    error_message = "Expected exactly 9 RBAC Keycloak groups."
+    condition     = length(keycloak_group.rbac) == 15
+    error_message = "Expected exactly 15 RBAC Keycloak groups."
   }
 
   assert {
     condition = toset([for _, g in keycloak_group.rbac : g.name]) == toset([
       "23pass-owners",
       "23pass-admins",
+      "23pass-developers",
+      "23pass-identity-operators",
+      "23pass-auditors",
       "23pass-sso-admins",
       "23pass-billing-admins",
+      "23pass-billing-viewers",
       "23pass-members",
       "23pass-verify-admins",
       "23pass-verify-viewers",
       "23pass-vault-admins",
       "23pass-vault-viewers",
+      "23pass-aml-admins",
+      "23pass-aml-viewers",
     ])
-    error_message = "Created RBAC groups must exactly match the 9 canonical 23Pass, 23Verify, and 23Vault group names."
+    error_message = "Created RBAC groups must exactly match the 15 canonical 23Pass, 23Verify, 23Vault, and 23AML group names."
   }
 }
 
