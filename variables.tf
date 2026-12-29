@@ -5,7 +5,7 @@
 variable "enable_keycloak_sso" {
   type        = bool
   default     = true
-  description = "Provision a Keycloak OIDC or SAML 2.0 client and optional 9 RBAC groups for 23Pass, 23Verify, and 23Vault Dashboard SSO."
+  description = "Provision a Keycloak OIDC or SAML 2.0 client and optional 15 RBAC groups for 23Pass, 23Verify, and 23Vault Dashboard SSO."
 }
 
 variable "enable_keycloak_oidc_broker" {
@@ -85,13 +85,13 @@ variable "sso_saml_client_signature_required" {
 variable "sso_create_rbac_groups" {
   type        = bool
   default     = true
-  description = "Create all 9 standard 23Pass, 23Verify, and 23Vault RBAC groups in the Keycloak realm."
+  description = "Create all 15 canonical 23Pass, 23Verify, and 23Vault RBAC groups in the Keycloak realm."
 }
 
 variable "sso_rbac_group_parent_id" {
   type        = string
   default     = null
-  description = "Optional parent Keycloak group ID under which the 9 RBAC groups are nested."
+  description = "Optional parent Keycloak group ID under which the 15 RBAC groups are nested."
 }
 
 # ---------------------------------------------------------------------------

@@ -20,13 +20,19 @@ assert.ok(ADMIN_PASSWORD, "KEYCLOAK_ADMIN_PASSWORD env var must be set");
 const EXPECTED_RBAC_GROUPS = [
   "23pass-owners",
   "23pass-admins",
+  "23pass-developers",
+  "23pass-identity-operators",
+  "23pass-auditors",
   "23pass-sso-admins",
   "23pass-billing-admins",
+  "23pass-billing-viewers",
   "23pass-members",
   "23pass-verify-admins",
   "23pass-verify-viewers",
   "23pass-vault-admins",
   "23pass-vault-viewers",
+  "23pass-aml-admins",
+  "23pass-aml-viewers",
 ];
 
 async function getAdminToken() {
@@ -61,7 +67,7 @@ async function main() {
   const token = await getAdminToken();
   console.log(`Authenticated against live Keycloak Admin API at ${KEYCLOAK_URL}`);
 
-  // 1. Verify all 9 RBAC groups exist in the realm
+  // 1. Verify all 15 RBAC groups exist in the realm
   const groups = await adminGet(token, `/admin/realms/${encodeURIComponent(REALM)}/groups?max=100`);
   const groupNames = new Set(groups.map((g) => g.name));
   for (const expectedGroup of EXPECTED_RBAC_GROUPS) {
@@ -72,10 +78,10 @@ async function main() {
   }
   assert.equal(
     EXPECTED_RBAC_GROUPS.length,
-    9,
-    "Expected canonical RBAC group count to be 9"
+    15,
+    "Expected canonical RBAC group count to be 15"
   );
-  console.log(`PASS [1/4]: All 9 canonical 23Pass/23Verify/23Vault RBAC groups verified in realm "${REALM}"`);
+  console.log(`PASS [1/4]: All 15 canonical 23Pass/23Verify/23Vault/23AML RBAC groups verified in realm "${REALM}"`);
 
   // 2. Verify OIDC SSO client + PKCE S256 + callback URI + groups mapper
   const expectedOidcClientId = `23pass-${OIDC_ORG_SLUG}`;

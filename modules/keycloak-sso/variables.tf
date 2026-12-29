@@ -75,11 +75,11 @@ variable "saml_client_signature_required" {
 variable "create_rbac_groups" {
   type        = bool
   default     = true
-  description = "Create all 9 standard 23Pass, 23Verify, and 23Vault RBAC groups in the target Keycloak realm."
+  description = "Create all 15 canonical 23Pass, 23Verify, and 23Vault RBAC groups in the target Keycloak realm."
 }
 
 variable "rbac_group_parent_id" {
   type        = string
   default     = null
-  description = "Optional parent Keycloak group ID under which the 9 RBAC groups are nested."
+  description = "Optional parent Keycloak group ID under which the 15 RBAC groups are nested."
 }
